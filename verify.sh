@@ -18,11 +18,22 @@ echo "   $lock"
 grep -qE '\[(integrity|confidentiality)\]' <<<"$lock" && bad "lockdown is on (Secure Boot?): ACPI tables from the initramfs are ignored"
 
 echo "== Bus speed fix"
+UNINSTALL='bash <(curl -fsSL https://raw.githubusercontent.com/largen-l/elan2514-pen-fix/main/uninstall.sh)'
 if klog | grep -q 'DSDT uses known not-working I2C bus speed .* forcing it to 100000'; then
     echo "   the kernel itself forces 100 kHz (the upstream fix is in this kernel)"
-    echo "   -> the ACPI table is no longer needed: sudo ./install.sh --remove"
+    if [ -e /usr/local/share/elan2514-pen-fix/installed-generator ]; then
+        echo "   -> the workaround is no longer needed. Remove it with:"
+        echo "      $UNINSTALL"
+    fi
 elif klog | grep -q 'Table Upgrade: install \[SSDT-.*ELAN100K'; then
     echo "   ACPI table loaded:"; klog | grep -E 'Table Upgrade.*ELAN100K' | sed 's/^/   /'
+    # with the table loaded, the kernel's own fix stays silent, so look inside the kernel
+    img=""; for c in "/usr/lib/modules/$(uname -r)/vmlinuz" "/boot/vmlinuz-$(uname -r)"; do [ -f "$c" ] && img=$c && break; done
+    if [ -n "$img" ] && command -v python3 >/dev/null && [ -f "$(dirname "$0")/lib/kernel-has-fix.py" ] \
+       && python3 "$(dirname "$0")/lib/kernel-has-fix.py" "$img"; then
+        echo "   this kernel already has the upstream fix, so the workaround is no longer needed:"
+        echo "      $UNINSTALL"
+    fi
 else
     bad "the ACPI table was not loaded this boot (run sudo ./install.sh, then reboot)"
 fi

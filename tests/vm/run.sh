@@ -5,6 +5,7 @@
 #
 #   tests/vm/run.sh <name> <cloud-image.qcow2> [timeout-seconds]
 #   GET=1 tests/vm/run.sh ...   test the published one-liner (get.sh from GitHub)
+#   UNINSTALL=happy|reinstall tests/vm/run.sh ...   test uninstall.sh and its post-reboot check
 #
 # The image is opened with -snapshot, so it is never modified. The repository
 # is passed in through a cloud-init seed disk; results come back on the serial
@@ -42,6 +43,10 @@ fi
     if [ "${GET:-0}" = 1 ]; then   # test the published one-liner instead of the local copy
         echo '  - path: /root/use-get'
         echo '    content: "1"'
+    fi
+    if [ -n "${UNINSTALL:-}" ]; then   # test uninstall.sh: UNINSTALL=happy or UNINSTALL=reinstall
+        echo '  - path: /root/test-uninstall'
+        echo "    content: \"$UNINSTALL\""
     fi
     echo 'runcmd:'
     echo '  - [ bash, /root/guest-test.sh, phase1 ]'

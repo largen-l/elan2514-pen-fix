@@ -9,7 +9,9 @@
 #   sudo ./install.sh --remove         remove everything this script installed
 #   sudo ./install.sh --status         show what is installed and active
 #
-# Options: --force (skip the hardware check), --generator=mkinitcpio|dracut|initramfs-tools
+# Options: --force (skip the hardware check), --keep-watchdog (with --remove),
+#          --generator=mkinitcpio|dracut|initramfs-tools
+# Once your kernel has the upstream fix, prefer ./uninstall.sh: it checks first.
 set -euo pipefail
 
 VERSION=1.0.0
@@ -26,15 +28,18 @@ ITOOLS_HOOK=/etc/initramfs-tools/hooks/elan2514-acpi-override
 UNIT=/etc/systemd/system/elan2514-pen-watchdog.service
 OLD_UNIT=/etc/systemd/system/pen-prox-watchdog.service   # name used by early versions
 
-MODE=install; WATCHDOG=0; FORCE=0; GEN=""
+CONFIRM_UNIT=/etc/systemd/system/elan2514-pen-fix-confirm.service   # set up by uninstall.sh
+
+MODE=install; WATCHDOG=0; FORCE=0; KEEP_WD=0; GEN=""
 for a in "$@"; do
     case "$a" in
         --remove|--uninstall) MODE=remove ;;
         --status) MODE=status ;;
         --watchdog) WATCHDOG=1 ;;
         --force) FORCE=1 ;;
+        --keep-watchdog) KEEP_WD=1 ;;
         --generator=*) GEN="${a#*=}" ;;
-        -h|--help) sed -n '3,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         --version) echo "$VERSION"; exit 0 ;;
         *) echo "unknown option: $a (see --help)" >&2; exit 2 ;;
     esac
@@ -253,7 +258,7 @@ remove)
         mkinitcpio) mk_remove ;; dracut) dr_remove ;; initramfs-tools) it_remove ;;
         *) die "unknown generator $GEN" ;;
     esac
-    wd_remove
+    if [ $KEEP_WD = 1 ]; then say "keeping the pen watchdog"; else wd_remove; fi
     rm -rf "$SHARE"
     case "$GEN" in mkinitcpio) mk_regen ;; dracut) dr_regen ;; initramfs-tools) it_regen ;; esac
     say "removed. Reboot to go back to the firmware's 400 kHz."
@@ -271,6 +276,10 @@ install)
         mkinitcpio) mk_install ;; dracut) dr_install ;; initramfs-tools) it_install ;;
         *) die "unknown generator $GEN (use mkinitcpio, dracut or initramfs-tools)" ;;
     esac
+    if [ -f "$CONFIRM_UNIT" ]; then   # reinstalling cancels a pending uninstall check
+        systemctl disable "$(basename "$CONFIRM_UNIT")" >/dev/null 2>&1 || true
+        rm -f "$CONFIRM_UNIT"
+    fi
     install -d "$SHARE"; echo "$GEN" > "$STATE"
     say "rebuilding initramfs images"
     case "$GEN" in mkinitcpio) mk_regen ;; dracut) dr_regen ;; initramfs-tools) it_regen ;; esac

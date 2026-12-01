@@ -34,8 +34,9 @@ Then reboot. It asks for your sudo password, installs the fix and the
 bash <(curl -fsSL https://raw.githubusercontent.com/largen-l/elan2514-pen-fix/main/get.sh) --status
 ```
 
-It should end with `RESULT: fix is active`. To uninstall, use the same line with
-`--remove`, then reboot. `--no-watchdog` installs only the ACPI table.
+It should end with `RESULT: fix is active`. `--no-watchdog` installs only the
+ACPI table. Once your kernel has the upstream fix, see
+[Uninstall](#uninstall-once-your-kernel-has-the-fix).
 [`get.sh`](get.sh) is short, so read it first if you prefer.
 
 ### Or from a clone
@@ -58,6 +59,36 @@ The installer:
   initramfs images;
 - checks that every image now contains the table;
 - warns if Secure Boot lockdown would stop the fix from working.
+
+## Uninstall once your kernel has the fix
+
+When your distro's kernel includes the [upstream fix](#upstream-status), as a
+new release or a stable backport, remove the workaround with:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/largen-l/elan2514-pen-fix/main/uninstall.sh)
+```
+
+Then reboot. From a clone, run `sudo ./uninstall.sh`. The uninstaller:
+
+1. **Checks every installed kernel for the fix** by looking inside the kernel
+   image, so it does not depend on version numbers or backports. If the running
+   kernel lacks it, the uninstaller refuses and changes nothing. It also warns
+   about any other installed kernel that lacks it (an older LTS kernel, for
+   example), because the pen will stutter again when you boot that one.
+2. **Removes the workaround** and the pen watchdog. Add `--keep-watchdog` to
+   keep the watchdog: the kernel fix doesn't stop the rare corrupted read that
+   can leave the pen stuck "in range".
+3. **Double-checks after the reboot.** A one-time service looks for the kernel's
+   own message, `DSDT uses known not-working I2C bus speed 400000, forcing it to
+   100000`. If the message isn't there, it puts the workaround back, so the pen
+   never stays broken. See what it did with `journalctl -u
+   elan2514-pen-fix-confirm`.
+
+`sudo ./verify.sh` (or `get.sh --status`) also tells you when the running
+kernel has the fix and the workaround can go. To remove the workaround without
+any checks, for example because you are giving up on it, use `get.sh --remove`
+or `uninstall.sh --force`.
 
 ## Supported distributions
 
@@ -90,6 +121,15 @@ initramfs after a reboot (`ACPI: Table Upgrade: install [SSDT- HACK-ELAN100K]`);
 and `--remove` takes it out of every initramfs image again. In a VM the table
 has nothing to change, because there is no HP firmware, so the kernel also logs
 `Could not resolve symbol [\TPLT]`. That error is expected there and harmless.
+
+The uninstaller was tested on the same five distros (`UNINSTALL=happy` and
+`UNINSTALL=reinstall`). The checks: `lib/kernel-has-fix.py` unpacks each
+distro's kernel and reports "NO fix"; `uninstall.sh` refuses on those kernels
+and changes nothing. In testing mode it removes the workaround and watchdog and
+arms the post-reboot check. After the reboot the check finishes the removal when
+the kernel's own 100 kHz message is present, which the test simulates, and puts
+the workaround back when it is not. The detector's positive case was tested on
+a v7.4-rc5 kernel built with the upstream patch.
 
 ## Secure Boot
 
@@ -142,10 +182,10 @@ the I2C maintainers on 2026-12-01
 the ELAN2514 to the kernel's list of devices forced to 100 kHz, so no ACPI table
 is needed, and it also works with Secure Boot.
 
-When your kernel includes it, `sudo ./verify.sh` says
-`the kernel itself forces 100 kHz`. You can then remove this fix with
-`sudo ./install.sh --remove`. Keep the watchdog if `journalctl -u
-elan2514-pen-watchdog` still shows it releasing a stuck pen.
+When your kernel includes it, `sudo ./verify.sh` tells you so. Then use the
+[uninstaller](#uninstall-once-your-kernel-has-the-fix). Keep the watchdog
+(`--keep-watchdog`) if `journalctl -u elan2514-pen-watchdog` still shows it
+releasing a stuck pen.
 
 ## NixOS
 
@@ -166,7 +206,10 @@ boot.initrd.prepend = [
 | Path | What it is |
 |---|---|
 | `get.sh` | One-line installer: downloads this repository and runs `install.sh` |
-| `install.sh` | Installer and uninstaller |
+| `uninstall.sh` | Uninstaller for once your kernel has the fix: checks the kernel first, and again after the reboot |
+| `install.sh` | Installer; `--remove` uninstalls without any checks |
+| `lib/kernel-has-fix.py` | Looks inside a kernel image for the upstream fix (`--all` checks every installed kernel) |
+| `lib/confirm-removal.sh` | The one-time check after uninstalling, run by `elan2514-pen-fix-confirm.service` |
 | `verify.sh` | Checks that the fix is active (`--rebind` prints the exact bus speed) |
 | `acpi/` | The ACPI table: source (`.asl`) and compiled (`.aml`) |
 | `watchdog/` | Pen watchdog service |
