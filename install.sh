@@ -206,8 +206,8 @@ it_regen() { update-initramfs -u -k all; }
 
 # ---------------------------------------------------------------- watchdog
 wd_install() {
-    command -v systemctl >/dev/null || die "the watchdog needs systemd"
-    command -v python3 >/dev/null || die "the watchdog needs python3"
+    command -v systemctl >/dev/null || { warn "skipping the pen watchdog: it needs systemd"; return 0; }
+    command -v python3 >/dev/null || { warn "skipping the pen watchdog: it needs python3 (install it, then rerun with --watchdog)"; return 0; }
     if [ -f "$OLD_UNIT" ]; then   # migrate from the early version's unit name
         systemctl disable --now "$(basename "$OLD_UNIT")" 2>/dev/null || true
         rm -f "$OLD_UNIT" /usr/local/bin/pen-prox-watchdog

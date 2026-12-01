@@ -23,22 +23,32 @@ Finger touch works at both speeds.
 ## Install
 
 ```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/largen-l/elan2514-pen-fix/main/get.sh)
+```
+
+Then reboot. It asks for your sudo password, installs the fix and the
+[pen watchdog](#pen-watchdog), and keeps a copy in
+`/usr/local/lib/elan2514-pen-fix`. To check it after the reboot:
+
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/largen-l/elan2514-pen-fix/main/get.sh) --status
+```
+
+It should end with `RESULT: fix is active`. To uninstall, use the same line with
+`--remove`, then reboot. `--no-watchdog` installs only the ACPI table.
+[`get.sh`](get.sh) is short, so read it first if you prefer.
+
+### Or from a clone
+
+```bash
 git clone https://github.com/largen-l/elan2514-pen-fix.git
 cd elan2514-pen-fix
 sudo ./install.sh --watchdog
 sudo reboot
 ```
 
-After the reboot:
-
-```bash
-sudo ./verify.sh
-```
-
-It should end with `RESULT: fix is active`.
-
-`--watchdog` is optional but recommended; see [Pen watchdog](#pen-watchdog).
-To remove everything: `sudo ./install.sh --remove`, then reboot.
+After the reboot, `sudo ./verify.sh`. To remove everything:
+`sudo ./install.sh --remove`, then reboot.
 
 The installer:
 
@@ -154,6 +164,7 @@ boot.initrd.prepend = [
 
 | Path | What it is |
 |---|---|
+| `get.sh` | One-line installer: downloads this repository and runs `install.sh` |
 | `install.sh` | Installer and uninstaller |
 | `verify.sh` | Checks that the fix is active (`--rebind` prints the exact bus speed) |
 | `acpi/` | The ACPI table: source (`.asl`) and compiled (`.aml`) |

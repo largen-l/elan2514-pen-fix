@@ -4,6 +4,7 @@
 # Test install.sh in a distro cloud image with QEMU (no root needed).
 #
 #   tests/vm/run.sh <name> <cloud-image.qcow2> [timeout-seconds]
+#   GET=1 tests/vm/run.sh ...   test the published one-liner (get.sh from GitHub)
 #
 # The image is opened with -snapshot, so it is never modified. The repository
 # is passed in through a cloud-init seed disk; results come back on the serial
@@ -38,6 +39,10 @@ fi
     echo '    encoding: b64'
     echo "    content: $(base64 -w0 "$REPO/tests/vm/guest-test.sh")"
     echo '    permissions: "0755"'
+    if [ "${GET:-0}" = 1 ]; then   # test the published one-liner instead of the local copy
+        echo '  - path: /root/use-get'
+        echo '    content: "1"'
+    fi
     echo 'runcmd:'
     echo '  - [ bash, /root/guest-test.sh, phase1 ]'
 } > "$WORK/user-data"
