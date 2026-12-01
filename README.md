@@ -83,7 +83,8 @@ Tested:
 | VM | openSUSE Tumbleweed 20261128, kernel 7.3.5, dracut | pass |
 
 The VM tests (`tests/vm/run.sh`, run 2026-12-01 with the official cloud images)
-check three things on each distro: the installer refuses to run on hardware that
+ran on each distro twice: once with the one-line installer exactly as published
+(`GET=1`) and once from a local copy. Each run checks three things: the installer refuses to run on hardware that
 is not an OmniBook X Flip 16; with `--force`, the kernel loads the table from the
 initramfs after a reboot (`ACPI: Table Upgrade: install [SSDT- HACK-ELAN100K]`);
 and `--remove` takes it out of every initramfs image again. In a VM the table
